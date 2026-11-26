@@ -1,0 +1,73 @@
+name: Build Filament Hub APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        run: flutter create --platforms=android --org com.filamenthub .
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Configure network permissions
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          path = "android/app/src/main/AndroidManifest.xml"
+          tree = ET.parse(path)
+          root = tree.getroot()
+
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
+
+          permissions = [
+              item.get("{" + ns + "}name")
+              for item in root.findall("uses-permission")
+          ]
+
+          if "android.permission.INTERNET" not in permissions:
+              permission = ET.Element("uses-permission")
+              permission.set("{" + ns + "}name",
+                             "android.permission.INTERNET")
+              root.insert(0, permission)
+
+          application = root.find("application")
+          application.set("{" + ns + "}usesCleartextTraffic", "true")
+
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          PY
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Filament-Hub-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
