@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -30,10 +30,12 @@ jobs:
 
       - name: Generate Android project
         run: flutter create --platforms=android --org com.filamenthub .
-              - name: Set Android SDK version
+
+      - name: Set Android SDK version
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           for name in [
               "android/app/build.gradle",
@@ -45,14 +47,16 @@ jobs:
 
               text = path.read_text()
 
-              text = text.replace(
-                  "flutter.compileSdkVersion",
-                  "36"
+              text = re.sub(
+                  r'compileSdk\s*=\s*flutter\.compileSdkVersion',
+                  'compileSdk = 36',
+                  text
               )
 
-              text = text.replace(
-                  "flutter.compileSdkVersion",
-                  "36"
+              text = re.sub(
+                  r'compileSdkVersion\s+flutter\.compileSdkVersion',
+                  'compileSdkVersion 36',
+                  text
               )
 
               path.write_text(text)
@@ -61,7 +65,7 @@ jobs:
 
       - name: Install Android SDK 36
         run: |
-          yes | sdkmanager "platforms;android-36"
+          yes | sdkmanager "platforms;android-36" || true
 
       - name: Install dependencies
         run: flutter pub get
